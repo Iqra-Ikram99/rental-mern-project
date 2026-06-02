@@ -1,4 +1,6 @@
+// src/components/ItemDetailsModal.jsx
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { X, MapPin, Calendar, Shield, Phone, AlertCircle, Clock, CheckCircle } from 'lucide-react';
 import Button from './Button';
 import Heading from './Heading';
@@ -6,6 +8,7 @@ import RequestRentalModal from './RequestRentalModal';
 import { getSentRequests } from '../services/api';
 
 const ItemDetailsModal = ({ item, onClose }) => {
+  const navigate = useNavigate();
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [existingRequest, setExistingRequest] = useState(null);
   
@@ -34,23 +37,21 @@ const ItemDetailsModal = ({ item, onClose }) => {
         if (existing) {
           setExistingRequest(existing);
         }
-      } catch (error) {
-        console.error('Error checking existing request:', error);
+      } catch {
+        // Silently fail - just don't show existing request status
+        console.log('Could not check existing requests');
       }
     };
     
     checkExistingRequest();
   }, [item]);
 
-  // Don't render if no item data
   if (!item) return null;
 
-  // Format price with commas
   const formatPrice = (price) => {
     return new Intl.NumberFormat('en-PK').format(price);
   };
 
-  // Get color for condition badge
   const getConditionColor = (condition) => {
     switch(condition?.toLowerCase()) {
       case 'excellent':
@@ -68,7 +69,6 @@ const ItemDetailsModal = ({ item, onClose }) => {
     }
   };
 
-  // Get status badge for existing request
   const getRequestStatusBadge = () => {
     if (!existingRequest) return null;
     
@@ -105,17 +105,17 @@ const ItemDetailsModal = ({ item, onClose }) => {
     }
   };
 
-  // Handle "Request to Rent" button click
   const handleRequestRent = () => {
     const token = localStorage.getItem('token');
     const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
     
     if (!token || !isLoggedIn) {
       alert('Please login first to request rental');
+      onClose();
+      navigate('/login');
       return;
     }
     
-    // If already has a pending/approved request, don't allow new request
     if (existingRequest && (existingRequest.status === 'pending' || existingRequest.status === 'approved')) {
       alert(`You already have a ${existingRequest.status} request for this item. Please wait for owner response.`);
       return;
@@ -132,44 +132,28 @@ const ItemDetailsModal = ({ item, onClose }) => {
       }
     }
     
-    console.log('Opening request modal for item:', item);
     setShowRequestModal(true);
   };
 
   return (
     <>
-      {/* Modal Overlay */}
       <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={onClose}>
-        
-        {/* Modal Content */}
         <div className="bg-white dark:bg-slate-800 rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
           
-          {/* Sticky Header */}
           <div className="sticky top-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 p-6 flex justify-between items-center">
             <Heading level={2} className="mb-0">Item Details</Heading>
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full transition-colors"
-            >
+            <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full transition-colors">
               <X size={24} className="text-gray-800 dark:text-slate-300" />
             </button>
           </div>
 
-          {/* Modal Body */}
           <div className="p-6">
             <div className="grid md:grid-cols-2 gap-8">
               
-              {/* Left Column - Image */}
               <div>
                 <div className="bg-gray-100 dark:bg-slate-700 rounded-2xl overflow-hidden">
-                  <img 
-                    src={item.image} 
-                    alt={item.name}
-                    className="w-full h-auto object-cover"
-                  />
+                  <img src={item.image} alt={item.name} className="w-full h-auto object-cover" />
                 </div>
-                
-                {/* Condition Badge */}
                 <div className="mt-4">
                   <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getConditionColor(item.condition)}`}>
                     Condition: {item.condition || 'Not specified'}
@@ -177,10 +161,7 @@ const ItemDetailsModal = ({ item, onClose }) => {
                 </div>
               </div>
 
-              {/* Right Column - Details */}
               <div className="space-y-6">
-                
-                {/* Title and Price */}
                 <div>
                   <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{item.name}</h3>
                   <div className="flex items-baseline gap-2">
@@ -189,7 +170,6 @@ const ItemDetailsModal = ({ item, onClose }) => {
                   </div>
                 </div>
 
-                {/* Info Grid */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="flex items-center gap-3 text-gray-600 dark:text-slate-300">
                     <MapPin size={20} className="text-emerald-600" />
@@ -231,7 +211,6 @@ const ItemDetailsModal = ({ item, onClose }) => {
                   )}
                 </div>
 
-                {/* Description */}
                 <div>
                   <h4 className="font-semibold text-gray-900 dark:text-white mb-2">Description</h4>
                   <p className="text-gray-600 dark:text-slate-300 leading-relaxed">
@@ -239,7 +218,6 @@ const ItemDetailsModal = ({ item, onClose }) => {
                   </p>
                 </div>
 
-                {/* Contact Information Box */}
                 <div className="bg-gray-50 dark:bg-slate-700 rounded-2xl p-5 space-y-3">
                   <h4 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                     <Phone size={18} />
@@ -249,10 +227,7 @@ const ItemDetailsModal = ({ item, onClose }) => {
                   {item.contactPhone && (
                     <div className="flex items-center justify-between">
                       <span className="text-gray-600 dark:text-slate-300">Phone:</span>
-                      <a 
-                        href={`tel:${item.contactPhone}`}
-                        className="text-emerald-600 dark:text-emerald-400 font-medium hover:underline"
-                      >
+                      <a href={`tel:${item.contactPhone}`} className="text-emerald-600 dark:text-emerald-400 font-medium hover:underline">
                         {item.contactPhone}
                       </a>
                     </div>
@@ -261,10 +236,7 @@ const ItemDetailsModal = ({ item, onClose }) => {
                   {item.contactEmail && (
                     <div className="flex items-center justify-between">
                       <span className="text-gray-600 dark:text-slate-300">Email:</span>
-                      <a 
-                        href={`mailto:${item.contactEmail}`}
-                        className="text-emerald-600 dark:text-emerald-400 font-medium hover:underline"
-                      >
+                      <a href={`mailto:${item.contactEmail}`} className="text-emerald-600 dark:text-emerald-400 font-medium hover:underline">
                         {item.contactEmail}
                       </a>
                     </div>
@@ -275,12 +247,9 @@ const ItemDetailsModal = ({ item, onClose }) => {
                   )}
                 </div>
 
-                {/* Request Status Badge (if user already requested) */}
                 {getRequestStatusBadge()}
 
-                {/* Action Buttons */}
                 <div className="flex gap-4 pt-4">
-                  
                   <Button 
                     variant="primary" 
                     size="lg" 
@@ -310,7 +279,6 @@ const ItemDetailsModal = ({ item, onClose }) => {
                   </Button>
                 </div>
 
-                {/* Safety Warning */}
                 <div className="flex items-start gap-2 text-sm text-gray-600 dark:text-slate-400 bg-yellow-50 dark:bg-yellow-950/30 p-3 rounded-xl">
                   <AlertCircle size={16} className="text-yellow-600 dark:text-yellow-500 mt-0.5" />
                   <p>Please verify item details and condition before renting. Always meet in safe public places.</p>
@@ -321,7 +289,6 @@ const ItemDetailsModal = ({ item, onClose }) => {
         </div>
       </div>
 
-      {/* Rental Request Modal */}
       {showRequestModal && (
         <RequestRentalModal
           item={item}
@@ -329,7 +296,6 @@ const ItemDetailsModal = ({ item, onClose }) => {
           onSuccess={() => {
             setShowRequestModal(false);
             onClose();
-            // Refresh to show pending status
             window.location.reload();
           }}
           currentUser={currentUser}

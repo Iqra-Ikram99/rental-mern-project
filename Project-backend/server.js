@@ -7,10 +7,8 @@ const itemRoutes = require("./routes/items");
 const cartRoutes = require("./routes/cart");
 const auth = require("./middleware/auth");
 const orderRoutes = require("./routes/orders");
-const rentalRequestRoutes = require("./routes/rentalRequests");
-
-
-
+const rentalRequestRoutes = require('./routes/rentalRequests');
+const notificationRoutes = require('./routes/notifications');
 
 dotenv.config();
 
@@ -20,8 +18,9 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true }));
+
 // Connect to MongoDB
-mongoose.connect(process.env.MONGODB_URI || "mongodb://localhost:27017/rentalmarketplace")
+mongoose.connect(process.env.MONGO_URI)
   .then(() => console.log("MongoDB connected"))
   .catch(err => console.error("MongoDB connection error:", err));
 
@@ -30,7 +29,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/items", itemRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
-app.use("/api/rental-requests", rentalRequestRoutes);
+app.use('/api/rental-requests', rentalRequestRoutes);
+app.use('/api/notifications', notificationRoutes.router);
 // Protected route example
 app.get("/api/protected", auth, (req, res) => {
   res.json({ 

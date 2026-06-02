@@ -35,12 +35,11 @@ const CITIES = [
 // Function to extract city from location string
 const extractCityFromLocation = (location) => {
   if (!location) return '';
-  // Location format: "Karachi, Pakistan" -> extract "Karachi"
   const parts = location.split(',');
   return parts[0].trim();
 };
 
-// Sample items with city field added
+// ✅ KEEP SAMPLE ITEMS - they will always be shown
 const SAMPLE_ITEMS = [
   { 
     _id: "sample1", 
@@ -53,7 +52,8 @@ const SAMPLE_ITEMS = [
     description: "Smooth city car for family trips.", 
     condition: "Excellent",
     securityDeposit: 15000,
-    owner: "sampleOwner1"
+    owner: "sampleOwner1",
+    isSample: true  // ✅ Mark as sample
   },
   { 
     _id: "sample2", 
@@ -66,7 +66,8 @@ const SAMPLE_ITEMS = [
     description: "High performance laptop for developers.", 
     condition: "Excellent",
     securityDeposit: 50000,
-    owner: "sampleOwner2"
+    owner: "sampleOwner2",
+    isSample: true
   },
   { 
     _id: "sample3", 
@@ -79,7 +80,8 @@ const SAMPLE_ITEMS = [
     description: "Ergonomic office chair.", 
     condition: "Excellent",
     securityDeposit: 5000,
-    owner: "sampleOwner3"
+    owner: "sampleOwner3",
+    isSample: true
   },
   { 
     _id: "sample4", 
@@ -92,7 +94,8 @@ const SAMPLE_ITEMS = [
     description: "Professional power tools set.", 
     condition: "Good",
     securityDeposit: 5000,
-    owner: "sampleOwner4"
+    owner: "sampleOwner4",
+    isSample: true
   },
   { 
     _id: "sample5", 
@@ -105,7 +108,8 @@ const SAMPLE_ITEMS = [
     description: "Professional mirrorless camera.", 
     condition: "Excellent",
     securityDeposit: 30000,
-    owner: "sampleOwner5"
+    owner: "sampleOwner5",
+    isSample: true
   },
   { 
     _id: "sample6", 
@@ -118,7 +122,8 @@ const SAMPLE_ITEMS = [
     description: "Excellent mountain bike.", 
     condition: "Good",
     securityDeposit: 5000,
-    owner: "sampleOwner6"
+    owner: "sampleOwner6",
+    isSample: true
   },
   { 
     _id: "sample7", 
@@ -131,7 +136,8 @@ const SAMPLE_ITEMS = [
     description: "Spacious apartment.", 
     condition: "Excellent",
     securityDeposit: 100000,
-    owner: "sampleOwner7"
+    owner: "sampleOwner7",
+    isSample: true
   },
   { 
     _id: "sample8", 
@@ -144,7 +150,8 @@ const SAMPLE_ITEMS = [
     description: "Luxury 3-seater sofa.", 
     condition: "Excellent",
     securityDeposit: 15000,
-    owner: "sampleOwner8"
+    owner: "sampleOwner8",
+    isSample: true
   }
 ];
 
@@ -156,9 +163,8 @@ const Browse = () => {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedCity, setSelectedCity] = useState('All');
   const [selectedItem, setSelectedItem] = useState(null);
-  const [items, setItems] = useState(SAMPLE_ITEMS);
+  const [databaseItems, setDatabaseItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [usingSampleData, setUsingSampleData] = useState(true);
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
   const categories = useMemo(() => [
@@ -174,73 +180,74 @@ const Browse = () => {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // Filter items function - works for both API and sample items
-  const filterItems = (itemsToFilter, category, city, search) => {
-    let filtered = [...itemsToFilter];
+  // ✅ Combine sample items + database items
+  const allItems = useMemo(() => {
+    // Start with sample items
+    let combined = [...SAMPLE_ITEMS];
+    
+    // Add database items (avoid duplicates by ID)
+    databaseItems.forEach(dbItem => {
+      // Check if item already exists in combined (by ID)
+      const exists = combined.some(item => item._id === dbItem._id);
+      if (!exists) {
+        combined.push({ ...dbItem, isSample: false });
+      }
+    });
+    
+    return combined;
+  }, [databaseItems]);
+
+  // ✅ Filter all items based on search, category, city
+  const filteredItems = useMemo(() => {
+    let filtered = [...allItems];
     
     // Apply category filter
-    if (category && category !== 'All') {
-      filtered = filtered.filter(item => item.category === category);
+    if (selectedCategory !== 'All') {
+      filtered = filtered.filter(item => item.category === selectedCategory);
     }
     
     // Apply city filter
-    if (city && city !== 'All') {
+    if (selectedCity !== 'All') {
       filtered = filtered.filter(item => {
-        // Check if item has city field, otherwise extract from location
         const itemCity = item.city || extractCityFromLocation(item.location);
-        return itemCity === city;
+        return itemCity === selectedCity;
       });
     }
     
     // Apply search filter
-    if (search) {
+    if (debouncedSearch) {
       filtered = filtered.filter(item => 
-        item.name.toLowerCase().includes(search.toLowerCase()) ||
-        item.category.toLowerCase().includes(search.toLowerCase()) ||
-        (item.description && item.description.toLowerCase().includes(search.toLowerCase()))
+        item.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+        item.category.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+        (item.description && item.description.toLowerCase().includes(debouncedSearch.toLowerCase()))
       );
     }
     
     return filtered;
-  };
+  }, [allItems, selectedCategory, selectedCity, debouncedSearch]);
 
   // Load items from API
   const loadItems = useCallback(async () => {
     setLoading(true);
     
     try {
-      // Call API with all filters
       const response = await getItems(debouncedSearch, selectedCategory, selectedCity);
       
-      // Handle different response formats
       let itemsData = null;
       if (response.data && response.data.data) {
         itemsData = response.data.data;
       } else if (response.data && Array.isArray(response.data)) {
         itemsData = response.data;
-      } else if (response.data && response.data.items) {
-        itemsData = response.data.items;
-      } else if (Array.isArray(response)) {
-        itemsData = response;
       }
       
       if (itemsData && itemsData.length > 0) {
-        // Apply additional frontend filtering to ensure city filter works
-        const filtered = filterItems(itemsData, selectedCategory, selectedCity, '');
-        setItems(filtered);
-        setUsingSampleData(false);
+        setDatabaseItems(itemsData);
       } else {
-        // Filter sample items
-        const filtered = filterItems(SAMPLE_ITEMS, selectedCategory, selectedCity, debouncedSearch);
-        setItems(filtered);
-        setUsingSampleData(true);
+        setDatabaseItems([]);
       }
     } catch (error) {
       console.error('Error loading items:', error);
-      // Filter sample items on error
-      const filtered = filterItems(SAMPLE_ITEMS, selectedCategory, selectedCity, debouncedSearch);
-      setItems(filtered);
-      setUsingSampleData(true);
+      setDatabaseItems([]);
     } finally {
       setLoading(false);
     }
@@ -265,11 +272,13 @@ const Browse = () => {
     if (urlSearch) setSearchTerm(urlSearch);
     if (urlCategory && urlCategory !== 'All') setSelectedCategory(urlCategory);
     if (urlCity && urlCity !== 'All') setSelectedCity(urlCity);
-  }, []);
+  }, [location.search]);
 
   const handleViewDetails = (item) => {
-    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-    if (!isLoggedIn) {
+    const token = localStorage.getItem("token");
+    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    
+    if (!token || !isLoggedIn) {
       alert('Please login first to view item details');
       navigate('/login');
       return;
@@ -313,7 +322,7 @@ const Browse = () => {
       return;
     }
     
-    if (usingSampleData || item._id.toString().startsWith('sample')) {
+    if (item.isSample || item._id.toString().startsWith('sample')) {
       try {
         const cart = JSON.parse(localStorage.getItem('rentHubCart') || '[]');
         const existingItem = cart.find(cartItem => cartItem.id === item._id);
@@ -372,7 +381,7 @@ const Browse = () => {
               <p className="text-gray-600 dark:text-gray-400">
                 Discover amazing items from people around you
               </p>
-              {usingSampleData && items.length > 0 && (
+              {databaseItems.length === 0 && (
                 <div className="mt-2 inline-flex items-center gap-2 px-3 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded-full text-xs">
                   <span>✨</span>
                   <span>Showing sample items — add your own rentals!</span>
@@ -394,7 +403,6 @@ const Browse = () => {
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-md p-4 mb-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             
-            {/* Search input */}
             <div className="relative">
               <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
               <input
@@ -406,7 +414,6 @@ const Browse = () => {
               />
             </div>
             
-            {/* Category filter */}
             <div className="relative">
               <Filter className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
               <select
@@ -420,7 +427,6 @@ const Browse = () => {
               </select>
             </div>
 
-            {/* City filter */}
             <div className="relative">
               <MapPin className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
               <select
@@ -439,11 +445,11 @@ const Browse = () => {
         {/* Results Count */}
         <div className="flex justify-between items-center mb-6">
           <p className="text-gray-600 dark:text-gray-400">
-            Showing <span className="font-semibold text-gray-900 dark:text-white">{items.length}</span> rental{items.length !== 1 ? 's' : ''}
+            Showing <span className="font-semibold text-gray-900 dark:text-white">{filteredItems.length}</span> rental{filteredItems.length !== 1 ? 's' : ''}
             {debouncedSearch && <span> for "<span className="font-medium">{debouncedSearch}</span>"</span>}
             {selectedCategory !== 'All' && <span> in <span className="font-medium">{selectedCategory}</span></span>}
             {selectedCity !== 'All' && <span> in <span className="font-medium">{selectedCity}</span></span>}
-            {usingSampleData && items.length > 0 && (
+            {databaseItems.length === 0 && filteredItems.length > 0 && (
               <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">(sample data)</span>
             )}
           </p>
@@ -456,7 +462,7 @@ const Browse = () => {
         </div>
 
         {/* Items Grid */}
-        {items.length === 0 ? (
+        {filteredItems.length === 0 && !loading ? (
           <div className="text-center py-20 bg-white dark:bg-gray-800 rounded-2xl">
             <div className="text-6xl mb-4">🔍</div>
             <p className="text-xl text-gray-500 dark:text-gray-400 mb-2">No items found</p>
@@ -470,7 +476,7 @@ const Browse = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {items.map((item, index) => (
+            {filteredItems.map((item, index) => (
               <div
                 key={item._id}
                 className="animate-fade-in-up"
@@ -501,10 +507,8 @@ const Browse = () => {
         )}
       </div>
 
-      {/* Modal */}
       {selectedItem && <ItemDetailsModal item={selectedItem} onClose={handleCloseModal} />}
 
-      {/* CSS Animation */}
       <style>{`
         @keyframes fadeInUp {
           from {

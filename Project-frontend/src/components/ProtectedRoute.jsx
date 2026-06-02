@@ -2,16 +2,15 @@
 import { Navigate } from "react-router-dom";
 
 const ProtectedRoute = ({ children }) => {
-  // Get auth data from localStorage
-  const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+  // Read directly from localStorage each time
   const token = localStorage.getItem("token");
+  const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+  const isAuthenticated = token && isLoggedIn;
 
-  // If not logged in OR no token, redirect to login
-  if (!isLoggedIn || !token) {
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
-  // If authenticated, show the protected page
   return children;
 };
 

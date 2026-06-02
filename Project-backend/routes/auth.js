@@ -1,5 +1,4 @@
 const express = require("express");
-const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const auth = require("../middleware/auth");
@@ -10,6 +9,8 @@ const router = express.Router();
 router.post("/register", async (req, res) => {
   try {
     const { fullName, email, phone, password, userType, location } = req.body;
+
+    console.log('📝 Registration attempt for:', email);
 
     // Check if user exists
     const existingUser = await User.findOne({ email });
@@ -31,11 +32,12 @@ router.post("/register", async (req, res) => {
     });
 
     await user.save();
+    console.log('✅ User saved successfully:', user._id);
 
     // Generate token
     const token = jwt.sign(
       { userId: user._id, email: user.email },
-      process.env.JWT_SECRET || "your_secret_key",
+      process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
 
@@ -43,7 +45,7 @@ router.post("/register", async (req, res) => {
       success: true,
       token,
       user: {
-        id: user._id,
+        _id: user._id,
         fullName: user.fullName,
         email: user.email,
         phone: user.phone,
@@ -65,17 +67,20 @@ router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Find user with password field
-    const user = await User.findOne({ email }).select('+password');
+    console.log('🔐 Login attempt for:', email);
+
+    const user = await User.findOne({ email });
     if (!user) {
+      console.log('❌ User not found:', email);
       return res.status(400).json({ 
         success: false, 
         message: "Invalid credentials" 
       });
     }
 
-    // Check password
     const isMatch = await user.comparePassword(password);
+    console.log('🔑 Password match:', isMatch);
+
     if (!isMatch) {
       return res.status(400).json({ 
         success: false, 
@@ -83,18 +88,19 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // Generate token
     const token = jwt.sign(
       { userId: user._id, email: user.email },
-      process.env.JWT_SECRET || "your_secret_key",
+      process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
+
+    console.log('✅ Login successful for:', email);
 
     res.json({
       success: true,
       token,
       user: {
-        id: user._id,
+        _id: user._id,
         fullName: user.fullName,
         email: user.email,
         phone: user.phone,
@@ -106,26 +112,39 @@ router.post("/login", async (req, res) => {
     console.error("Login error:", error);
     res.status(500).json({ 
       success: false, 
-      message: "Server error" ``
+      message: "Server error"
     });
   }
 });
 
+// Get current user
 router.get("/me", auth, async (req, res) => {
   try {
-    const user = await User.findById(req.user.userId).select("-password");
+    const userId = req.user.userId;
+    console.log('🔍 Getting user:', userId);
+    
+    const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({ 
         success: false, 
         message: "User not found" 
       });
     }
+    
     res.json({
       success: true,
-      user
+      user: {
+        _id: user._id,
+        fullName: user.fullName,
+        email: user.email,
+        phone: user.phone,
+        userType: user.userType,
+        location: user.location,
+        createdAt: user.createdAt
+      }
     });
   } catch (error) {
-    console.error(error);
+    console.error('Get user error:', error);
     res.status(500).json({ 
       success: false, 
       message: "Server error" 

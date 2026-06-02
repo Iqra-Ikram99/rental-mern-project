@@ -43,20 +43,38 @@ const UserDashboard = () => {
     }
   };
 
-  // Updated: Send notification when request status changes
+  // Update request status - Backend will create notification for renter
   const handleUpdateRequestStatus = async (requestId, status) => {
-    if (window.confirm(`Are you sure you want to ${status} this rental request?`)) {
+    if (
+      window.confirm(`Are you sure you want to ${status} this rental request?`)
+    ) {
       try {
-        await updateRequestStatus(requestId, status);        
-        // The notification is now sent from the backend
-        // But we also dispatch an event to refresh notifications in navbar
-        window.dispatchEvent(new Event('notificationChanged'));
-        
-        alert(`Request ${status} successfully! The renter has been notified.`);
-        refreshRentalRequests();
+        await updateRequestStatus(requestId, status);
+
+        // Show appropriate message
+        const statusMessage =
+          status === "approved"
+            ? "approved! The renter has been notified."
+            : "rejected! The renter has been notified.";
+
+        alert(`Request ${statusMessage}`);
+
+        // Refresh the rental requests list
+        await refreshRentalRequests();
+
+        // Dispatch events to trigger notifications and navbar update
+        window.dispatchEvent(new Event("notificationChanged"));
+        window.dispatchEvent(new Event("authChanged"));
+
+        // If approved, also refresh user rentals
+        if (status === "approved") {
+          await refreshUserRentals();
+        }
       } catch (error) {
         console.error("Error updating request:", error);
-        alert("Failed to update request status");
+        alert(
+          error.response?.data?.message || "Failed to update request status",
+        );
       }
     }
   };
@@ -83,15 +101,35 @@ const UserDashboard = () => {
     return () => window.removeEventListener("rentalAdded", handleRentalAdded);
   }, [refreshUserRentals]);
 
+  // Listen for notification events to refresh
+  React.useEffect(() => {
+    const handleNotificationRefresh = () => {
+      refreshRentalRequests();
+    };
+    window.addEventListener("notificationChanged", handleNotificationRefresh);
+    return () =>
+      window.removeEventListener(
+        "notificationChanged",
+        handleNotificationRefresh,
+      );
+  }, [refreshRentalRequests]);
+
   // ========== CALCULATE STATS ==========
 
   const totalEarnings = myListings.reduce(
     (total, item) => total + item.price * (item.rentalCount || 0),
-    0
+    0,
   );
-  const activeListings = myListings.filter((l) => l.status === "available").length;
-  const totalRentalDays = myRentals.reduce((total, r) => total + r.rentalDays, 0);
-  const pendingRequests = rentalRequests.filter((r) => r.status === "pending").length;
+  const activeListings = myListings.filter(
+    (l) => l.status === "available",
+  ).length;
+  const totalRentalDays = myRentals.reduce(
+    (total, r) => total + r.rentalDays,
+    0,
+  );
+  const pendingRequests = rentalRequests.filter(
+    (r) => r.status === "pending",
+  ).length;
 
   // ========== LOADING SCREEN ==========
 
@@ -105,7 +143,9 @@ const UserDashboard = () => {
               <div className="w-8 h-8 bg-[#2A3D25] rounded-full animate-pulse"></div>
             </div>
           </div>
-          <p className="mt-6 text-slate-600 font-medium">Loading your dashboard...</p>
+          <p className="mt-6 text-slate-600 font-medium">
+            Loading your dashboard...
+          </p>
         </div>
       </div>
     );
@@ -118,7 +158,6 @@ const UserDashboard = () => {
   return (
     <div className="pt-20 pb-16 bg-gradient-to-br from-slate-50 via-white to-slate-50 min-h-screen">
       <div className="max-w-7xl mx-auto px-6">
-        
         {/* Header with Welcome Banner */}
         <DashboardHeader userData={userData} onLogout={handleLogout} />
 
@@ -139,7 +178,6 @@ const UserDashboard = () => {
 
         {/* Tabs Container */}
         <div className="bg-white rounded-3xl shadow-sm overflow-hidden border border-slate-100">
-          
           {/* Tab Buttons */}
           <div className="border-b border-slate-100 bg-slate-50/50">
             <div className="flex gap-2 p-2 flex-wrap">
@@ -158,7 +196,7 @@ const UserDashboard = () => {
                   </span>
                 )}
               </button>
-              
+
               <button
                 onClick={() => setActiveTab("my-rentals")}
                 className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all duration-300 ${
@@ -174,7 +212,7 @@ const UserDashboard = () => {
                   </span>
                 )}
               </button>
-              
+
               <button
                 onClick={() => setActiveTab("requests")}
                 className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all duration-300 ${

@@ -18,8 +18,7 @@ const userSchema = new mongoose.Schema({
   },
   password: {
     type: String,
-    required: true,
-    select: false
+    required: true
   },
   userType: {
     type: String,
@@ -40,16 +39,17 @@ const userSchema = new mongoose.Schema({
   }
 });
 
-// ***** NO 'next' PARAMETER AT ALL *****
-userSchema.pre('save', function() {
+// ✅ FIXED: Hash password before saving (NO 'next' parameter needed with async/await)
+userSchema.pre('save', async function() {
   if (this.isModified('password')) {
-    const salt = bcrypt.genSaltSync(10);
-    this.password = bcrypt.hashSync(this.password, salt);
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
   }
 });
 
-userSchema.methods.comparePassword = function(candidatePassword) {
-  return bcrypt.compareSync(candidatePassword, this.password);
+// ✅ FIXED: Compare password method
+userSchema.methods.comparePassword = async function(candidatePassword) {
+  return await bcrypt.compare(candidatePassword, this.password);
 };
 
 module.exports = mongoose.model('User', userSchema);

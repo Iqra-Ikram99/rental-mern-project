@@ -3,16 +3,17 @@ const router = express.Router();
 const auth = require("../middleware/auth");
 const Item = require("../models/Item");
 
-// Get all items (with filtering)
+// Get all items (with filtering) - Shows ALL items from ALL users
 router.get("/", async (req, res) => {
   try {
     let query = {};
     
-    // Search by term - FIXED
+    // Search by term
     if (req.query.search && req.query.search.trim() !== '') {
       query.$or = [
         { name: { $regex: req.query.search, $options: 'i' } },
-        { description: { $regex: req.query.search, $options: 'i' } }
+        { description: { $regex: req.query.search, $options: 'i' } },
+        { category: { $regex: req.query.search, $options: 'i' } }
       ];
     }
     
@@ -21,11 +22,17 @@ router.get("/", async (req, res) => {
       query.category = req.query.category;
     }
     
-    console.log('Search query:', req.query.search); // Add this for debugging
-    console.log('MongoDB query:', query); // Add this for debugging
+    // Filter by city (extract city from location)
+    if (req.query.city && req.query.city !== 'All') {
+      query.location = { $regex: req.query.city, $options: 'i' };
+    }
     
-    const items = await Item.find(query);
-    console.log('Items found:', items.length); // Add this for debugging
+    console.log('🔍 Search query:', req.query.search);
+    console.log('🔍 MongoDB query:', JSON.stringify(query));
+    
+    // Get ALL items (no user filter)
+    const items = await Item.find(query).sort({ createdAt: -1 });
+    console.log(`✅ Found ${items.length} items`);
     
     res.json({ success: true, data: items });
   } catch (error) {
@@ -34,10 +41,11 @@ router.get("/", async (req, res) => {
   }
 });
 
-// Get user's items
+// Get user's own items (for dashboard)
 router.get("/user/my-items", auth, async (req, res) => {
   try {
-    const items = await Item.find({ owner: req.user.userId });
+    const items = await Item.find({ owner: req.user.userId }).sort({ createdAt: -1 });
+    console.log(`✅ Found ${items.length} items for user ${req.user.userId}`);
     res.json({ success: true, data: items });
   } catch (error) {
     console.error("Error fetching user items:", error);
@@ -62,8 +70,11 @@ router.get("/:id", async (req, res) => {
 // Create item
 router.post("/", auth, async (req, res) => {
   try {
-    console.log("Received item data:", req.body);
-    console.log("User ID:", req.user.userId);
+    console.log("📝 Received item data:", req.body);
+    console.log("👤 User ID:", req.user.userId);
+    
+    // Extract city from location if not provided separately
+    const locationCity = req.body.location ? req.body.location.split(',')[0].trim() : '';
     
     const item = new Item({
       name: req.body.name,
@@ -71,18 +82,20 @@ router.post("/", auth, async (req, res) => {
       price: req.body.price,
       category: req.body.category,
       location: req.body.location,
+      city: req.body.city || locationCity,  // Add city field
       image: req.body.image,
       condition: req.body.condition,
       availableFrom: req.body.availableFrom,
       availableTo: req.body.availableTo,
-      securityDeposit: req.body.securityDeposit,
+      securityDeposit: req.body.securityDeposit || 0,
       contactPhone: req.body.contactPhone,
       contactEmail: req.body.contactEmail,
       owner: req.user.userId
     });
     
     await item.save();
-    console.log("Item saved successfully:", item._id);
+    console.log("✅ Item saved successfully:", item._id);
+    console.log("📦 Item name:", item.name);
     
     res.status(201).json({ success: true, data: item });
   } catch (error) {
@@ -90,6 +103,7 @@ router.post("/", auth, async (req, res) => {
     res.status(500).json({ success: false, message: error.message || "Server error" });
   }
 });
+
 // Update item
 router.put("/:id", auth, async (req, res) => {
   try {

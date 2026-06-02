@@ -21,6 +21,10 @@ const itemSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  city: {                           // ← NEW: Add city field for filtering
+    type: String,
+    default: ''
+  },
   image: {
     type: String,
     default: ""

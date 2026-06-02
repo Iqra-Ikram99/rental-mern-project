@@ -16,6 +16,7 @@ const RequestRentalModal = ({ item, onClose, onSuccess, currentUser }) => {
   const userName = currentUser?.fullName || currentUser?.name || 'User';
   const userEmail = currentUser?.email || '';
   const userPhone = currentUser?.phone || '';
+  const userId = currentUser?.id || currentUser?._id;
 
   // Calculate number of days between start and end dates (inclusive)
   const calculateDays = () => {
@@ -67,7 +68,6 @@ const RequestRentalModal = ({ item, onClose, onSuccess, currentUser }) => {
         newErrors.endDate = 'End date must be after start date';
       }
       
-      // Optional: Limit rental duration (e.g., max 30 days)
       const diffTime = Math.abs(end - start);
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
       if (diffDays > 90) {
@@ -103,9 +103,8 @@ const RequestRentalModal = ({ item, onClose, onSuccess, currentUser }) => {
       return;
     }
     
-    // Check if user is trying to rent their own item (should be prevented earlier)
-    const currentUserId = currentUser?.id || currentUser?._id;
-    if (currentUserId && ownerId.toString() === currentUserId.toString()) {
+    // Check if user is trying to rent their own item
+    if (userId && ownerId.toString() === userId.toString()) {
       alert('You cannot request to rent your own item');
       onClose();
       return;
@@ -118,6 +117,7 @@ const RequestRentalModal = ({ item, onClose, onSuccess, currentUser }) => {
         itemId: itemId,
         itemName: item.name,
         itemOwner: ownerId,
+        renterId: userId,  // ✅ Added renterId for notifications
         renterName: userName,
         renterEmail: userEmail,
         renterPhone: userPhone,
@@ -133,6 +133,9 @@ const RequestRentalModal = ({ item, onClose, onSuccess, currentUser }) => {
       const response = await createRentalRequest(requestData);
       
       console.log('Request response:', response);
+      
+      // ✅ Dispatch event to refresh notifications for owner
+      window.dispatchEvent(new Event('notificationChanged'));
       
       alert(`✅ Request sent successfully!\n\nItem: ${item.name}\nDuration: ${totalDays} days\nTotal: Rs. ${totalAmount.toLocaleString()}\n\nThe owner will review your request and contact you soon.`);
       
@@ -180,7 +183,7 @@ const RequestRentalModal = ({ item, onClose, onSuccess, currentUser }) => {
             </div>
           </div>
 
-          {/* Date Selection - Start and End Date */}
+          {/* Date Selection */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
               <Calendar size={16} className="inline mr-1" /> Rental Period
@@ -224,7 +227,7 @@ const RequestRentalModal = ({ item, onClose, onSuccess, currentUser }) => {
             />
           </div>
 
-          {/* Price Summary - only shows when dates are selected */}
+          {/* Price Summary */}
           {totalDays > 0 && totalAmount > 0 && (
             <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-4 space-y-2">
               <div className="flex justify-between text-sm">

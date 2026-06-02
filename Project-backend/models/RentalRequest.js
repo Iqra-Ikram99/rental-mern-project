@@ -1,10 +1,10 @@
 // backend/models/RentalRequest.js
-const mongoose = require("mongoose");
+const mongoose = require('mongoose');
 
 const rentalRequestSchema = new mongoose.Schema({
-  item: {
+  itemId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "Item",
+    ref: 'Item',
     required: true
   },
   itemName: {
@@ -13,12 +13,12 @@ const rentalRequestSchema = new mongoose.Schema({
   },
   itemOwner: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
+    ref: 'User',
     required: true
   },
-  renter: {
+  renterId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
+    ref: 'User',
     required: true
   },
   renterName: {
@@ -31,7 +31,7 @@ const rentalRequestSchema = new mongoose.Schema({
   },
   renterPhone: {
     type: String,
-    required: true
+    default: ''
   },
   startDate: {
     type: Date,
@@ -51,20 +51,20 @@ const rentalRequestSchema = new mongoose.Schema({
   },
   message: {
     type: String,
-    default: ""
+    default: ''
   },
   status: {
     type: String,
-    enum: ['pending', 'approved', 'rejected', 'cancelled'],
+    enum: ['pending', 'approved', 'rejected'],
     default: 'pending'
+  },
+  respondedAt: {
+    type: Date
   },
   createdAt: {
     type: Date,
     default: Date.now
-  },
-  respondedAt: {
-    type: Date
   }
 });
 
-module.exports = mongoose.model("RentalRequest", rentalRequestSchema);
+module.exports = mongoose.model('RentalRequest', rentalRequestSchema);
