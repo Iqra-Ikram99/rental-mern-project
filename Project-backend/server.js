@@ -6,7 +6,7 @@ const authRoutes = require("./routes/auth");
 const itemRoutes = require("./routes/items");
 const cartRoutes = require("./routes/cart");
 const auth = require("./middleware/auth");
-const orderRoutes = require("./routes/orders");
+const orderRoutes = require("./routes/Orders");
 const rentalRequestRoutes = require('./routes/rentalRequests');
 const notificationRoutes = require('./routes/notifications');
 
